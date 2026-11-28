@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {validCredentials} from './validation.js';
+for(const [code,password,expected] of [['20231234','prueba123',true],['20235678','x',true],['20221234','x',false],['2023123','x',false],['202312345','x',false],['2023ABCD','x',false],['20231234','',false],['20231234','   ',false],['','',false],[20231234,'x',false]])test(JSON.stringify([code,password]),()=>assert.equal(validCredentials(code,password),expected));

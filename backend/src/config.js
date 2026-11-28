@@ -1,0 +1,2 @@
+function limit(name, fallback, max=fallback){const n=Number(process.env[name]??fallback);return Number.isSafeInteger(n)&&n>0&&n<=max?n:fallback;}
+export const config=Object.freeze({model:process.env.GEMINI_MODEL||'models/gemini-4-hydrogen',output:limit('GEMINI_MAX_OUTPUT_TOKENS',2048),message:limit('CHAT_MAX_MESSAGE_LENGTH',4000),sessionRPM:limit('CHAT_SESSION_RPM',3),globalRPM:limit('CHAT_GLOBAL_RPM',4),daily:limit('CHAT_GLOBAL_RPD',20),concurrency:limit('CHAT_GLOBAL_CONCURRENCY',2),timeout:limit('CHAT_TIMEOUT_MS',60000),context:60000});

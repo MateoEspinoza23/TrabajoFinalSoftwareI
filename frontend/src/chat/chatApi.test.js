@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {sendMessage,formatTime} from './chatApi.js';
+test('Formato de hora',()=>assert.equal(formatTime(new Date(2026,10,27,15,5)),'3:05pm'));
+test('Envía consulta a API y devuelve respuesta',async t=>{t.mock.method(globalThis,'fetch',async(url,options)=>{assert.equal(url,'/api/chat');assert.equal(options.method,'POST');assert.deepEqual(JSON.parse(options.body),{message:'Hola'});return {ok:true,json:async()=>({reply:'Simulada'})};});assert.equal(await sendMessage('Hola'),'Simulada');});
+test('Propaga error de API',async t=>{t.mock.method(globalThis,'fetch',async()=>({ok:false,json:async()=>({message:'Sesión expirada'})}));await assert.rejects(sendMessage('Hola'),/Sesión expirada/);});
+test('Rechaza respuesta vacía',async t=>{t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({reply:''})}));await assert.rejects(sendMessage('Hola'),/Respuesta inválida/);});
+test('Recupera historial sin enviar identificadores privados',async t=>{const {loadHistory}=await import('./chatApi.js');t.mock.method(globalThis,'fetch',async(url)=>{assert.equal(url,'/api/chat/history');return {ok:true,json:async()=>({messages:[],busy:false,maxLength:4000})};});assert.deepEqual(await loadHistory(),{messages:[],busy:false,maxLength:4000});});
+test('Identifica sesión expirada',async t=>{t.mock.method(globalThis,'fetch',async()=>({ok:false,status:401,json:async()=>({message:'Sesión expirada'})}));await assert.rejects(sendMessage('Hola'),e=>e.status===401);});
+test('Conserva HTTP 429 y el aviso de cuota agotada sin tratarlo como sesión expirada',async t=>{const message='En este momento he alcanzado temporalmente mi límite de consultas. Por favor, inténtalo nuevamente más tarde.';t.mock.method(globalThis,'fetch',async()=>({ok:false,status:429,json:async()=>({message})}));await assert.rejects(sendMessage('Hola'),e=>e.status===429&&e.message===message);});

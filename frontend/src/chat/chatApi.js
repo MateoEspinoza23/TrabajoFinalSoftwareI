@@ -1,0 +1,4 @@
+async function read(response){const data=await response.json();if(!response.ok){const error=new Error(data.message||'No se pudo obtener una respuesta.');error.status=response.status;throw error;}return data;}
+export async function sendMessage(message,signal){const data=await read(await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message}),signal}));if(typeof data.reply!=='string'||!data.reply.trim())throw new Error('Respuesta inválida del servidor.');return data.reply;}
+export async function loadHistory(signal){const data=await read(await fetch('/api/chat/history',{signal,cache:'no-store'}));if(!Array.isArray(data.messages))throw new Error('No se pudo recuperar la conversación.');return data;}
+export function formatTime(date){return new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true}).format(date).replace(/\s/g,'').toLowerCase();}
