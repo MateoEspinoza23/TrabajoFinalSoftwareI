@@ -6,10 +6,14 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "db:setup": "node --env-file-if-exists=.env src/db/setupDb.js",
     "test": "node --test"
   },
   "dependencies": {
+    "@google/genai": "3.6.1",
+    "bcryptjs": "^3.0.3",
     "express": "^5.1.0",
-    "@google/genai": "3.6.1"
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   }
 }

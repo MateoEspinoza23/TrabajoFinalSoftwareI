@@ -1,5 +1,5 @@
 # ManagerAI — Sprint 01 v0.4.1
-Prototipo universitario local. Autenticación simulada; sin acceso a Blackboard. No introducir credenciales ni datos académicos personales reales. La generación utiliza Gemini, no respuestas simuladas.
+Prototipo universitario local. Autenticación simulada; sin conexión funcional con Blackboard. Incluye una base PostgreSQL de Blackboard simulada, todavía no conectada al login ni al chat. No introducir credenciales ni datos académicos personales reales. La generación utiliza Gemini, no respuestas simuladas.
 
 ## Corrección v0.4.1
 - Error 429: reconoce RateLimitError, status numérico o textual, causas anidadas y RESOURCE_EXHAUSTED. Devuelve el aviso específico de cuota agotada; no redirige al login.
@@ -20,10 +20,10 @@ Si Google devuelve un 429 por cuota diaria, el chat debe mostrar «En este momen
 
 ## Instalación y ejecución (Windows / VS Code)
 1. Descomprimir el ZIP y abrir la carpeta ManagerAI en VS Code. Instalar Node.js LTS compatible con Vite 7 (22.12+), npm. Comprobar `node -v` y `npm -v`.
-2. Copiar `backend/.env.example` a `backend/.env` (PowerShell desde la raíz: `Copy-Item backend/.env.example backend/.env`). Abrir el archivo .env e introducir la clave real en `GEMINI_API_KEY=`. No usar comillas salvo que sean necesarias, no compartir la clave. No editar .env.example con la clave.
-3. Terminal 1 desde la raíz: `cd backend`, `npm install`, `npm run dev`.
+2. Copiar `backend/.env.example` a `backend/.env` (PowerShell desde la raíz: `Copy-Item backend/.env.example backend/.env`). Configurar `GEMINI_API_KEY`, `DATABASE_URL` y `BLACKBOARD_DATABASE_URL`; las dos URLs PostgreSQL deben apuntar a bases separadas llamadas `managerai_db` y `blackboard_sim_db`, creadas previamente. No compartir claves ni modificar `.env.example` con valores reales.
+3. Terminal 1 desde la raíz: `cd backend`, `npm install`, `npm run db:setup`, `npm run dev`. `db:setup` crea las tablas y datos de desarrollo en ambas bases; requiere permisos para crear tablas e insertar registros. No crea las bases PostgreSQL.
 4. Terminal 2 desde la raíz: `cd frontend`, `npm install`, `npm run dev`.
-5. Abrir http://localhost:5173. Mantener ambas terminales abiertas. Backend local en puerto 3001. Si cambia .env, reiniciar el backend. Detener versiones previas con Ctrl+C.
+5. Abrir http://localhost:5173. Mantener ambas terminales abiertas. Backend local en puerto 3001. Si cambia `.env`, reiniciar el backend. Detener versiones previas con Ctrl+C.
 
 ## Prueba de conexión real
 Ingresar código 20231234 y contraseña prueba123. Pulsar Ahora no, Aceptar, Continuar con versión limitada, Aceptar. Escribir «¿Cuál es la diferencia entre una base de datos relacional y una no relacional?» y pulsar Enter. Debe aparecer una respuesta real o un error comprensible; no hay fallback simulado. Verificar consumo en Google AI Studio. Después preguntar «¿Puedes darme un ejemplo?» y comprobar que se refiere al tema previo. Recargar y volver desde Blackboard: el historial debe mantenerse. Probar una segunda sesión con ventana privada y comprobar que comienza vacía. Para reiniciar la conversación sin botón visual, iniciar sesión nueva (borrar cookies de localhost y acceder de nuevo), o utilizar POST /api/chat/reset desde un cliente autenticado. Reiniciar el backend borra todas las sesiones. El botón Salir de Blackboard no cierra sesión. La sesión dura 8 horas.
@@ -36,6 +36,7 @@ SDK oficial @google/genai 3.6.1 declarado, Interactions API v1beta, modelo model
 
 ## Arquitectura y cambios
 Backend: server.js mantiene sesiones, autenticación y rutas REST; chat.js valida y coordina; gemini.js configura SDK y extrae texto final; systemInstructions.js contiene las instrucciones completas; conversation.js conserva historial, identificador privado y límite de contexto; rateLimit.js limita solicitudes; chatErrors.js traduce errores; config.js configura límites. POST /api/chat recibe message y devuelve reply y messages; GET /api/chat/history recupera mensajes, estado de generación y longitud máxima; POST /api/chat/reset reinicia contexto local. Solo el backend utiliza la clave. No se envía código de alumno ni contraseña a Gemini. El historial de solicitudes fallidas admitidas conserva el texto del estudiante, pero no avanza el identificador de contexto. Una respuesta incompleta se muestra con aviso y no avanza el contexto remoto.
+`backend/src/db/pools.js` mantiene pools separados para ManagerAI y Blackboard simulado; `backend/sql/` contiene sus esquemas y `npm run db:setup` aplica ambos y carga datos sintéticos. `GET /api/health` prueba las dos conexiones. Los datos de Blackboard no se consumen aún desde las rutas actuales de login/chat.
 Frontend: ChatScreen.jsx conserva diseño y navegación, recupera historial y muestra Markdown mediante react-markdown; chatApi.js consume API REST; main.jsx redirige al login en expiración detectada; chat.css añade estilos Markdown. No se ejecuta HTML, ni se cargan imágenes o enlaces generados. Menú y adjuntos sin funcionalidad. Shift+Enter inserta salto de línea.
 
 ## Pruebas sin clave
