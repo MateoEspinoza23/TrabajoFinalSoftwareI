@@ -41,7 +41,7 @@ Crear un único **Web Service** con la raíz del repositorio como Root Directory
 
 **Build Command**:
 ```sh
-npm --prefix backend ci && npm --prefix frontend ci && npm --prefix frontend run build
+npm --prefix backend ci --omit=dev && npm --prefix frontend ci --include=dev && npm --prefix frontend run build
 ```
 
 **Start Command**:
