@@ -1,33 +1,50 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {interactionOptions,requestInteraction,extractReply} from './gemini.js';
-import {createReply} from './chat.js';
-import {newConversation} from './conversation.js';
-import {createLimiter} from './rateLimit.js';
+import {extractGenerateContentReply,generateContentParams,requestGenerateContent} from './gemini.js';
+import {clearToolsForTests,registerTool} from './ai/toolsRegistry.js';
 
-test('Las opciones de Interactions deshabilitan reintentos por solicitud',()=>{
-  assert.deepEqual(interactionOptions(),{timeout_ms:60000,retries:{strategy:'none'}});
-});
-test('Se envían opciones en el segundo argumento y se desactiva continuación automática',async()=>{
-  let calls=0;
-  const client={interactions:{create:async(params,options)=>{
-    calls++;assert.equal(params.previous_interaction_id,'anterior');assert.equal(params.automatic_continuation,false);assert.equal(params.generation_config.max_output_tokens,2048);assert.equal(params.generation_config.thinking_level,'low');assert.deepEqual(options,interactionOptions());return {status:'completed',id:'nuevo',output_text:'Respuesta'};
-  }}};
-  assert.equal((await requestInteraction(client,'Hola','anterior')).id,'nuevo');assert.equal(calls,1);
-});
-test('Fallo 429 en proveedor: un intento, sin fallback, conserva contexto y libera sesión',async()=>{
-  const c=newConversation();c.previous='anterior';const limiter=createLimiter();let calls=0;
-  const client={interactions:{create:async()=>{calls++;throw Object.assign(new Error('429 Rate limit exceeded (20 requests per day)'),{name:'RateLimitError',status:429});}}};
-  await assert.rejects(createReply('Hola',c,limiter,'a',(m,p)=>requestInteraction(client,m,p)),e=>e.status===429&&e.diagnostic.category==='provider_quota_daily');
-  assert.equal(calls,1);assert.equal(c.busy,false);assert.equal(c.previous,'anterior');assert.deepEqual(c.messages.map(x=>x.role),['student']);
-  // An explicit new request after an error can succeed without changing context silently.
-  await createReply('Nueva consulta',c,limiter,'a',async(m,p)=>{assert.equal(p,'anterior');return {id:'nuevo',text:'Respuesta'};});assert.equal(c.previous,'nuevo');
-});
-test('Timeout del SDK se convierte en 504 sin reintentos de ManagerAI',async()=>{
-  let calls=0;const client={interactions:{create:async()=>{calls++;throw {name:'APIConnectionTimeoutError'};}}};
-  await assert.rejects(requestInteraction(client,'Hola'),e=>e.status===504);assert.equal(calls,1);
+test('GenerateContent params carry complete prior turns and academic system context',()=>{
+  const params=generateContentParams({
+    messages:[{role:'student',text:'Consulta'}, {role:'assistant',text:'Respuesta'}],
+    userMessage:'Seguimiento',
+    academicContext:{linked:false},
+  });
+  assert.equal(params.contents.length,3);
+  assert.deepEqual(params.contents.map(content=>content.role),['user','model','user']);
+  assert.equal(params.config.automaticFunctionCalling.disable,true);
+  assert.match(params.config.systemInstruction,/Universidad de Lima/);
+  assert.match(params.config.systemInstruction,/"linked":false/);
+  assert.equal(params.config.maxOutputTokens,2048);
 });
 
-test('Si Gemini requiere continuación, conserva el texto parcial sin generar otra solicitud ni avanzar contexto',()=>{
-  const result=extractReply({status:'requires_continuation',id:'parcial',output_text:'Texto parcial'});assert.equal(result.id,null);assert.match(result.text,/Texto parcial/);assert.match(result.text,/incompleta/);
+test('GenerateContent params include registered tool declarations for future sprints',()=>{
+  clearToolsForTests();
+  registerTool({name:'lookupCourse',description:'Lookup a course',parameters:{type:'OBJECT',properties:{}},execute:async()=>({})});
+  try{
+    const params=generateContentParams({userMessage:'consulta',academicContext:{linked:true}});
+    assert.deepEqual(params.config.tools,[{functionDeclarations:[{name:'lookupCourse',description:'Lookup a course',parameters:{type:'OBJECT',properties:{}}}]}]);
+  }finally{clearToolsForTests();}
+});
+
+test('requestGenerateContent calls the injected @google/genai models API',async()=>{
+  let request;
+  const client={models:{generateContent:async params=>{request=params;return {text:'Respuesta',responseId:'response-1',usageMetadata:{totalTokenCount:13}};}}};
+  assert.deepEqual(await requestGenerateContent(client,{messages:[],userMessage:'Hola',academicContext:{linked:false}}),{text:'Respuesta',id:'response-1',tokens:13});
+  assert.equal(request.model,'models/gemini-4-hydrogen');
+  assert.equal(request.contents.at(-1).parts[0].text,'Hola');
+});
+
+test('extracts response candidate text when response.text is unavailable',()=>{
+  assert.deepEqual(extractGenerateContentReply({candidates:[{content:{parts:[{text:'Parte 1'}, {text:' parte 2'}]}}]}),{text:'Parte 1 parte 2',id:null,tokens:0});
+});
+
+test('maps provider quota, timeout and invalid API key without exposing provider details',async()=>{
+  for(const [failure,status] of [
+    [Object.assign(new Error('private quota detail'),{name:'RateLimitError',status:429}),429],
+    [{name:'APIConnectionTimeoutError'},504],
+    [{status:400,message:'API key not valid secret'},503],
+  ]){
+    const client={models:{generateContent:async()=>{throw failure;}}};
+    await assert.rejects(requestGenerateContent(client,{userMessage:'consulta'}),error=>error.status===status&&!error.message.includes('secret')&&!error.message.includes('private'));
+  }
 });

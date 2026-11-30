@@ -6,21 +6,6 @@ const manageraiSchemaPath = new URL('../../sql/managerai_schema.sql', import.met
 const blackboardSchemaPath = new URL('../../sql/blackboard_schema.sql', import.meta.url);
 const passwordHash = await bcrypt.hash('prueba123', 10);
 
-function requireDatabaseUrls() {
-  const managerai = process.env.DATABASE_URL;
-  const blackboard = process.env.BLACKBOARD_DATABASE_URL;
-  if (!managerai || !blackboard) {
-    throw new Error('DATABASE_URL and BLACKBOARD_DATABASE_URL must both be configured.');
-  }
-
-  const managerUrl = new URL(managerai);
-  const blackboardUrl = new URL(blackboard);
-  const endpoint = url => `${url.protocol}//${url.hostname}:${url.port || '5432'}${url.pathname}`;
-  if (endpoint(managerUrl) === endpoint(blackboardUrl)) {
-    throw new Error('DATABASE_URL and BLACKBOARD_DATABASE_URL must point to separate databases.');
-  }
-}
-
 async function withTransaction(pool, callback) {
   const client = await pool.connect();
   try {

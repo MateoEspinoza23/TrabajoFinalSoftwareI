@@ -8,7 +8,7 @@ test('sin sesión no se accede a pantallas privadas',()=>{for(const path of Obje
 test('Ahora no abre pantalla de fallo y aviso',()=>assert.deepEqual(transition(routes.link,'skip'),{path:routes.failed,notice:true}));
 test('Continuar abre chat y aviso',()=>assert.deepEqual(transition(routes.failed,'continue'),{path:routes.limited,notice:true}));
 test('Salir queda reservado para cerrar la sesión mediante API',()=>assert.equal(transition(routes.failed,'exit'),null));
-test('Vincular no tiene acción',()=>assert.equal(transition(routes.link,'connect'),null));
-test('recarga conserva pantalla autorizada',()=>{for(const path of [routes.link,routes.failed,routes.limited])assert.equal(sessionRoute(true,path),path);});
+test('Vincular abre la autorización de Blackboard',()=>assert.deepEqual(transition(routes.link,'connect'),{path:routes.authorize,notice:false}));
+test('recarga conserva pantalla autorizada',()=>{for(const path of [routes.link,routes.authorize,routes.failed,routes.limited])assert.equal(sessionRoute(true,path),path);});
 
 test('Retorno del chat vuelve a vinculación',()=>assert.deepEqual(transition(routes.limited,'back'),{path:routes.link,notice:false}));

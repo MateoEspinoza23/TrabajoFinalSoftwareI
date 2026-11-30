@@ -26,7 +26,8 @@ export function createAuthService({
       const expiresAt = new Date(now() + sessionLifetime);
       await repository.createSession(token, account.idPerfil, expiresAt);
 
-      const {passwordHash, ...user} = account;
+      const user = {...account};
+      delete user.passwordHash;
       return {status: 200, token, body: {authenticated: true, user}};
     },
   };
